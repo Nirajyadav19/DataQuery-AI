@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#5b45d6">
+  <title>CSV Insight | Explore your data</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <div class="background-orb orb-one"></div>
+  <div class="background-orb orb-two"></div>
+
+  <main class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="CSV Insight home">
+        <span class="brand-mark">C</span>
+        <span>csv<span class="brand-accent">insight</span></span>
+      </a>
+      <div class="privacy-note"><span class="status-dot"></span> Your files are stored on this server</div>
+    </header>
+
+    <section class="hero">
+      <div class="hero-pill"><span>✦</span> YOUR DATA, WITHOUT THE SPREADSHEET HEADACHE</div>
+      <h1>Make your data<br><span>make sense.</span></h1>
+      <p>Bring multiple CSV files together, ask questions in plain English, and explore what your data is telling you.</p>
+      <div class="hero-highlights">
+        <span><span class="highlight-icon">✓</span> Multiple CSV uploads</span>
+        <span><span class="highlight-icon">✓</span> Stored in your data folder</span>
+        <span><span class="highlight-icon">✓</span> Ask in plain English</span>
+      </div>
+    </section>
+
+    <section class="workspace" aria-label="CSV analysis workspace">
+      <article class="panel upload-panel">
+        <div class="panel-heading">
+          <div class="heading-left">
+            <span class="step-number purple-step">01</span>
+            <div>
+              <p class="step-label">FIRST THINGS FIRST</p>
+              <h2>Upload your datasets</h2>
+            </div>
+          </div>
+          <span class="heading-emoji">📂</span>
+        </div>
+
+        <label class="dropzone" for="csv-file" id="dropzone">
+          <span class="upload-art"><span>↑</span></span>
+          <strong id="file-prompt">Choose multiple CSV files</strong>
+          <span id="file-name">or drag and drop them here</span>
+          <span class="file-note">CSV FILES · UP TO 10 FILES · 50 MB EACH</span>
+          <input id="csv-file" type="file" accept=".csv,text/csv" multiple>
+        </label>
+
+        <div id="selected-files" class="selected-files" hidden>
+          <div class="selected-heading">
+            <strong>Selected files</strong>
+            <span id="selected-count" class="count-pill">0 files</span>
+          </div>
+          <ul id="selected-list" class="file-list"></ul>
+        </div>
+
+        <button id="upload-button" class="button button-upload" type="button" disabled>
+          <span>Upload files</span><span class="button-arrow">→</span>
+        </button>
+        <p class="small-note"><span>🔒</span> Files are saved in your project's <code>data/</code> folder.</p>
+
+        <div id="dataset-info" class="dataset-info" aria-live="polite" hidden></div>
+      </article>
+
+      <article class="panel ask-panel">
+        <div class="panel-heading">
+          <div class="heading-left">
+            <span class="step-number orange-step">02</span>
+            <div>
+              <p class="step-label">GET CURIOUS</p>
+              <h2>Ask your data</h2>
+            </div>
+          </div>
+          <span class="heading-emoji">💡</span>
+        </div>
+
+        <label class="question-label" for="question">What would you like to discover?</label>
+        <textarea id="question" rows="4" placeholder="e.g. Which city has the highest total spend?" disabled></textarea>
+        <div class="suggestions">
+          <span class="suggestion-label">Try one</span>
+          <button type="button" class="suggestion" disabled>How many rows are there?</button>
+          <button type="button" class="suggestion" disabled>Show the top 5 records</button>
+        </div>
+        <button id="ask-button" class="button button-ask" type="button" disabled>
+          <span>Ask question</span><span class="button-arrow">✦</span>
+        </button>
+        <div class="ask-footnote"><span class="sparkle">✦</span> Your question is translated into SQL behind the scenes.</div>
+      </article>
+    </section>
+
+    <div id="status-message" class="status-message" role="status" aria-live="polite"></div>
+
+    <section id="answer-section" class="answer-section" aria-label="Answer" hidden>
+      <div class="answer-heading">
+        <div>
+          <p class="step-label">THE RESULTS ARE IN</p>
+          <h2>Your data, decoded.</h2>
+        </div>
+        <span id="result-count" class="result-count"></span>
+      </div>
+      <div class="answer-grid">
+        <article class="result-card query-card">
+          <div class="result-card-heading"><h3><span class="card-icon sql-icon">⌘</span> Generated SQL</h3><span class="card-tag">SQLITE</span></div>
+          <pre><code id="query-output"></code></pre>
+        </article>
+        <article class="result-card data-card">
+          <div class="result-card-heading"><h3><span class="card-icon table-icon">▦</span> Extracted data</h3><span id="data-tag" class="card-tag result-tag"></span></div>
+          <div id="table-wrap" class="table-wrap"></div>
+        </article>
+      </div>
+    </section>
+
+    <footer>
+      <span class="footer-brand">csv<span>insight</span></span>
+      <span>Less spreadsheet scrolling. More useful answers.</span>
+    </footer>
+  </main>
+  <script src="/static/app.js" defer></script>
+</body>
+</html>

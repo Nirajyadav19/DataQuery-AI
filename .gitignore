@@ -1,0 +1,5 @@
+app1.py
+data1/
+myenv/
+__pycache__/
+.env
