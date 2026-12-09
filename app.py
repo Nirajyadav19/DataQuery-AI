@@ -10,7 +10,7 @@ from sql_agent.query_validator import read_only_select
 from sql_agent.query_database import query_result
 from sql_agent.query_generator import query_generator
 from sql_agent.data_schema import get_database_schema
-from sql_agent.create_database import CSVImportError, csv_to_database
+from sql_agent.create_database import CSVImportError, ExcelImportError, csv_to_database, excel_to_database
 
 BASE_DIR = Path(__file__).resolve().parent
 DATA_DIR = BASE_DIR / "data"
@@ -37,69 +37,141 @@ async def index():
     return FileResponse(STATIC_DIR / "index.html")
 
 
-@app.post("/upload-csv")
-async def upload_csv(files: List[UploadFile] = File(...)):
+
+@app.post("/upload-files")
+async def upload_files(files: List[UploadFile] = File(...)):
+
     if not files:
-        raise HTTPException(status_code=400, detail="Please select at least one CSV file.")
+        raise HTTPException(
+            status_code=400,
+            detail="Please select at least one file."
+        )
+
     if len(files) > MAX_FILES:
-        raise HTTPException(status_code=400, detail=f"You can upload a maximum of {MAX_FILES} CSV files.")
+        raise HTTPException(
+            status_code=400,
+            detail=f"You can upload a maximum of {MAX_FILES} files."
+        )
 
     dataset_id = f"dataset_{uuid.uuid4().hex[:12]}"
     database_path = DATABASE_DIR / f"{dataset_id}.db"
+
     uploaded_file_paths = []
-    uploaded_files = []
+    csv_files = []
+    excel_files = []
+
     total_size = 0
+    success = False
 
     try:
-        for upload in files:
-            original_name = Path((upload.filename or "").replace("\\", "/")).name
-            if not original_name or not original_name.lower().endswith(".csv"):
-                raise HTTPException(status_code=400, detail="Only .csv files are accepted.")
+        DATABASE_DIR.mkdir(parents=True, exist_ok=True)
+        DATA_DIR.mkdir(parents=True, exist_ok=True)
+
+        for index, upload in enumerate(files):
+
+            original_name = Path(
+                (upload.filename or "").replace("\\", "/")
+            ).name
+
+            extension = Path(original_name).suffix.lower()
+
+            if extension not in {".csv", ".xlsx", ".xls"}:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Unsupported file format: {original_name}"
+                )
 
             content = await upload.read(MAX_FILE_SIZE + 1)
+
             file_size = len(content)
             total_size += file_size
 
             if file_size > MAX_FILE_SIZE:
                 raise HTTPException(
                     status_code=413,
-                    detail=f"{original_name} exceeds the 50 MB per-file limit."
+                    detail=f"{original_name} exceeds the per-file size limit."
                 )
+
             if total_size > MAX_TOTAL_SIZE:
                 raise HTTPException(
                     status_code=413,
-                    detail="The combined upload size cannot exceed 100 MB."
+                    detail="Combined upload size exceeds the allowed limit."
                 )
+
             if not content:
-                raise HTTPException(status_code=400, detail=f"{original_name} is empty.")
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"{original_name} is empty."
+                )
 
-            saved_path = DATA_DIR / f"{dataset_id}_{len(uploaded_files)}.csv"
-            uploaded_file_paths.append(saved_path)
+            saved_path = DATA_DIR / f"{dataset_id}_{index}{extension}"
+
             saved_path.write_bytes(content)
-            uploaded_files.append((original_name, saved_path))
+            uploaded_file_paths.append(saved_path)
 
-        result = csv_to_database(database_path, uploaded_files)
-        for saved_path in uploaded_file_paths:
-            saved_path.unlink(missing_ok=True)
-        return result
-    except CSVImportError as error:
-        database_path.unlink(missing_ok=True)
-        for saved_path in uploaded_file_paths:
-            saved_path.unlink(missing_ok=True)
-        raise HTTPException(status_code=400, detail=str(error)) from error
+            if extension == ".csv":
+                csv_files.append((original_name, saved_path))
+
+            else:
+                excel_files.append((original_name, saved_path))
+
+        imported_results = []
+
+        if csv_files:
+            csv_result = csv_to_database(
+                database_path,
+                csv_files
+            )
+            imported_results.append(csv_result)
+
+        if excel_files:
+            excel_result = excel_to_database(
+                database_path,
+                excel_files
+            )
+            imported_results.append(excel_result)
+
+        success = True
+
+        return {
+            "message": "Files uploaded successfully.",
+            "database_name": dataset_id,
+            "total_files": len(files),
+            "file_types": {
+                "csv": len(csv_files),
+                "excel": len(excel_files)
+            },
+            "results": imported_results
+        }
+
+    except (CSVImportError, ExcelImportError) as error:
+        raise HTTPException(
+            status_code=400,
+            detail=str(error)
+        ) from error
+
     except HTTPException:
-        database_path.unlink(missing_ok=True)
-        for saved_path in uploaded_file_paths:
-            saved_path.unlink(missing_ok=True)
         raise
+
     except Exception as error:
-        database_path.unlink(missing_ok=True)
+        raise HTTPException(
+            status_code=500,
+            detail=f"Upload failed: {error}"
+        ) from error
+
+    finally:
+
+        # Delete temporary uploaded files
         for saved_path in uploaded_file_paths:
             saved_path.unlink(missing_ok=True)
-        raise HTTPException(status_code=500, detail=f"Upload failed: {error}") from error
-    finally:
+
+        # Delete incomplete database
+        if not success:
+            database_path.unlink(missing_ok=True)
+
         for upload in files:
             await upload.close()
+
 
 
 @app.post("/write-query")
